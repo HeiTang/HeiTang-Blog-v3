@@ -140,18 +140,19 @@ const uniquePreloadFonts = Array.from(new Set(preloadFonts));
             target.removeAttribute('data-scroll-reveal-pending');
             if (motion.matches && !target.matches(':focus-within')) {
               target.animate([
-                { opacity: 0, transform: 'translateY(10px)', filter: 'blur(3px)' },
+                { opacity: 0.45, transform: 'translateY(10px)', filter: 'blur(3px)' },
                 { opacity: 1, transform: 'translateY(0)', filter: 'blur(0)' },
               ], { duration: 440, delay: 180, easing: 'ease-out', fill: 'backwards' });
             }
           }
         }, { rootMargin: '0px 0px -36px' });
-        targets.forEach(target => {
+        const offscreen = Array.from(targets).filter(target => {
           const { top, width, height } = target.getBoundingClientRect();
-          if (top >= window.innerHeight || (!width && !height)) {
-            target.setAttribute('data-scroll-reveal-pending', '');
-            reveal.observe(target);
-          }
+          return top >= window.innerHeight || (!width && !height);
+        });
+        offscreen.forEach(target => {
+          target.setAttribute('data-scroll-reveal-pending', '');
+          reveal.observe(target);
         });
       }
     </script>
@@ -322,6 +323,8 @@ const uniquePreloadFonts = Array.from(new Set(preloadFonts));
 
         if (shockwaveLayer && !touchProjects) {
           window.addEventListener('pointerdown', (event) => {
+            if (event.pointerType === 'touch' && event.target instanceof Element && event.target.closest('.site-header')) return;
+
             const wave = document.createElement('span');
             wave.className = 'shockwave';
             wave.style.left = event.clientX + 'px';
