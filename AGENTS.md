@@ -9,12 +9,13 @@ Astro 靜態部落格，輸出到 GitHub Pages（https://purr.tw/）。沒有 SS
 | 分支 | 從哪裡建立 | PR 目標 | 用途 |
 | --- | --- | --- | --- |
 | `main` | — | — | GitHub Pages 正式環境 |
-| `dev` | `main`（僅初始化時） | — | 整合一般開發工作 |
+| `dev` | `main`（僅初始化時） | — | 整合一般開發工作，部署至 `dev.purr.tw` |
 | `feature/<topic>` | `dev` | `dev` | 新功能 |
 | `bugfix/<topic>` | `dev` | `dev` | 一般 bug 修正 |
 | `perf/<topic>` | `dev` | `dev` | 效能改善 |
 | `chore/<topic>` | `dev` | `dev` | 建構、依賴與維護工作 |
 | `hotfix/<topic>` | `main` | `main` | 正式環境緊急修正 |
+| `preview/<topic>` | 待驗測的工作分支 commit | — | Cloudflare Pages 真機驗測 |
 
 - 新分支名稱使用小寫 kebab-case；新工作不使用 `feat/` 或 `fix/`，既有的歷史分支不需要為此改名。
 - 不直接 push、rebase 或 force-push 共用的 `main` / `dev`；所有變更經 PR 合入正確目標分支。
@@ -36,6 +37,13 @@ npm ci → npm test → npm run build → npm run check:font-subsets → npm run
 ```
 
 任何一步失敗就不會 deploy，線上站停在上一版。
+
+## 手機真機驗測
+
+- 影響手機觸控、捲動、動畫或操作流暢度的變更，須由使用者以手機驗收通過後才能合入 `dev`。預覽交付依 `$real-device-preview`。
+- 沿用 `dev.purr.tw` 所在的 Cloudflare Pages 專案，預覽分支只納入 `preview/*`。需要交付驗測時，才將原工作分支的待驗 commit 推送至 `preview/<topic>`。
+- 預覽以 `npm run build` 建置至 `dist`。驗測站內搜尋時，加跑 `npx pagefind --site dist` 並確認索引可載入。含未公開內容的預覽須在部署前限制存取。
+- 在原工作分支的 PR 記錄驗測網址、SHA、手機與瀏覽器及驗收結果。通過後由原 PR 合入 `dev`。
 
 ## 硬規則
 
