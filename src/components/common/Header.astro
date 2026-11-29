@@ -426,6 +426,18 @@ const navItems = siteConfig.nav;
       transition: none;
     }
   }
+
+  @media (hover: none), (pointer: coarse) {
+    #mobile-menu-btn,
+    #mobile-menu :is(a, summary) {
+      touch-action: manipulation;
+    }
+
+    #mobile-menu-btn:active,
+    #mobile-menu :is(a, summary):active {
+      color: rgb(var(--color-primary));
+    }
+  }
 </style>
 
 <script>
