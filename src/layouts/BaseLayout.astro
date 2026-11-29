@@ -102,6 +102,7 @@ const uniquePreloadFonts = Array.from(new Set(preloadFonts));
   <body
     class="flex flex-col min-h-screen bg-[rgb(var(--color-bg-dark))]"
     data-pointer-glow={hasPointerGlow ? undefined : 'off'}
+    data-project-page={currentPath === '/projects/' ? '' : undefined}
   >
     <a
       href="#main-content"
@@ -128,13 +129,56 @@ const uniquePreloadFonts = Array.from(new Set(preloadFonts));
 
     <Footer />
 
+    <script>
+      const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+      const targets = document.querySelectorAll('[data-scroll-reveal]');
+      if (targets.length && motion.matches && 'IntersectionObserver' in window && 'animate' in Element.prototype) {
+        const reveal = new IntersectionObserver(entries => {
+          for (const { target, isIntersecting } of entries) {
+            if (!isIntersecting) continue;
+            reveal.unobserve(target);
+            target.removeAttribute('data-scroll-reveal-pending');
+            if (motion.matches && !target.matches(':focus-within')) {
+              target.animate([
+                { opacity: 0.45, transform: 'translateY(10px)', filter: 'blur(3px)' },
+                { opacity: 1, transform: 'translateY(0)', filter: 'blur(0)' },
+              ], { duration: 440, delay: 180, easing: 'ease-out', fill: 'backwards' });
+            }
+          }
+        }, { rootMargin: '0px 0px -36px' });
+        const offscreen = Array.from(targets).filter(target => {
+          const { top, width, height } = target.getBoundingClientRect();
+          return top >= window.innerHeight || (!width && !height);
+        });
+        offscreen.forEach(target => {
+          target.setAttribute('data-scroll-reveal-pending', '');
+          reveal.observe(target);
+        });
+      }
+    </script>
+
     <!-- Immersive cosmic background runtime (starfield, shockwave, optional pointer glow) -->
     <script is:inline>
       (function () {
+        const projectPage = document.body.hasAttribute('data-project-page');
+        if (projectPage) {
+          document.addEventListener('pointerdown', (event) => {
+            document.body.toggleAttribute('data-project-touch-focus', event.pointerType === 'touch');
+          }, { capture: true, passive: true });
+          document.addEventListener('keydown', () => {
+            document.body.removeAttribute('data-project-touch-focus');
+          }, { capture: true });
+        }
+
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (reduceMotion) return;
 
-        const canvas = document.querySelector('.cosmic-canvas');
+        const touchLayout = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+        const touchProjects = projectPage && touchLayout;
+        const galleryDialog = touchProjects ? document.querySelector('.image-dialog') : null;
+
+        const mobileSnowEnabled = false;
+        const canvas = (!touchLayout || mobileSnowEnabled) ? document.querySelector('.cosmic-canvas') : null;
         const shockwaveLayer = document.querySelector('.shockwave-layer');
         const cometCursor = document.querySelector('.comet-cursor');
         const pointerGlowEnabled = document.body.dataset.pointerGlow !== 'off';
@@ -214,6 +258,9 @@ const uniquePreloadFonts = Array.from(new Set(preloadFonts));
             };
 
             const tick = () => {
+              frameId = requestAnimationFrame(tick);
+              if (galleryDialog?.open) return;
+
               ctx.clearRect(0, 0, width, height);
               drawNebula();
 
@@ -234,8 +281,6 @@ const uniquePreloadFonts = Array.from(new Set(preloadFonts));
                 ctx.arc(star.x, star.y, star.size * (0.45 + star.z), 0, Math.PI * 2);
                 ctx.fill();
               });
-
-              frameId = requestAnimationFrame(tick);
             };
 
             resetCanvas();
@@ -276,8 +321,10 @@ const uniquePreloadFonts = Array.from(new Set(preloadFonts));
           follow();
         }
 
-        if (shockwaveLayer) {
+        if (shockwaveLayer && !touchProjects) {
           window.addEventListener('pointerdown', (event) => {
+            if (event.pointerType === 'touch' && event.target instanceof Element && event.target.closest('.site-header')) return;
+
             const wave = document.createElement('span');
             wave.className = 'shockwave';
             wave.style.left = event.clientX + 'px';

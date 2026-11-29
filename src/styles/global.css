@@ -125,6 +125,12 @@
     outline-offset: 2px;
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    [data-scroll-reveal-pending]:not(:focus-within) {
+      opacity: 0.45;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -270,6 +276,20 @@
     .comet-cursor {
       display: none;
     }
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    [data-project-page] {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    [data-project-page] :is(a, button, summary) {
+      touch-action: manipulation;
+    }
+  }
+
+  [data-project-page][data-project-touch-focus] :is(a, button, summary, [tabindex]):focus-visible {
+    outline: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
