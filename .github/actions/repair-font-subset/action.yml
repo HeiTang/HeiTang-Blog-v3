@@ -1,0 +1,32 @@
+name: Repair Noto Sans TC subset
+description: Add the glyphs listed in a check-font-subsets report. Changes stay on the runner; rebuild the site afterwards.
+
+inputs:
+  report:
+    description: Path to the JSON report from check-font-subsets.mjs
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Python 3.12 with pip cache
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: pip
+        cache-dependency-path: scripts/requirements-font.txt
+
+    - name: Add missing glyphs
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+        REPORT: ${{ inputs.report }}
+      run: |
+        jq -e '[.missing[].codePoint]' "$REPORT" > "$RUNNER_TEMP/font-codepoints.json"
+        python -m pip install -r scripts/requirements-font.txt
+        python scripts/noto-font-tool.py generate \
+          --coverage scripts/noto-sans-tc-site.coverage.txt \
+          --codepoints "$RUNNER_TEMP/font-codepoints.json" \
+          --font-output public/fonts/noto-sans-tc-site.woff2 \
+          --coverage-output scripts/noto-sans-tc-site.coverage.txt
+        python scripts/noto-font-tool.py verify

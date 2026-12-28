@@ -143,8 +143,9 @@ GA4 載入條件：
 
 ### 字型缺字修復
 
-- 部署時：`deploy.yml` 發現缺字會在 runner 上補字、重新建置並複檢，不需要額外的 Secrets。
-- PR 驗證時：缺字會讓驗證失敗，需手動補字並 commit 產生的三個檔案（WOFF2、TTF、coverage）：
+部署與 PR 驗證發現缺字時，會透過 `.github/actions/repair-font-subset` 在 runner 上補字、重新建置並複檢，不需要額外的 Secrets。補不起來才會失敗。
+
+補上的字不會 commit 回 repo，所以每次執行都會重補。要永久補進 repo 時，執行下列指令並 commit 產生的三個檔案（WOFF2、TTF、coverage）：
 
 ```sh
 python3 -m venv /tmp/font-venv && /tmp/font-venv/bin/pip install -r scripts/requirements-font.txt
