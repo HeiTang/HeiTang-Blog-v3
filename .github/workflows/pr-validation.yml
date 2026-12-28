@@ -58,21 +58,37 @@ jobs:
       - name: Build static site with Astro
         id: build
         run: npm run build
-        env:
+        env: &build_env
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INVITE_CODES_API_URL: ${{ vars.INVITE_CODES_API_URL }}
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DATABASE_ID: ${{ vars.NOTION_DATABASE_ID }}
           PUBLIC_GA_MEASUREMENT_ID: ${{ vars.PUBLIC_GA_MEASUREMENT_ID }}
 
-      # The visible-character report drives font repair for both PR tiers.
+      # External data can add characters unrelated to this PR, so repair missing
+      # glyphs on the runner exactly as deploy.yml does. Nothing is committed.
       - name: Check visible Noto Sans TC coverage
         id: visible_fonts
         continue-on-error: true
         run: node scripts/check-font-subsets.mjs --report "$RUNNER_TEMP/font-visible-report.json"
 
-      # Release-only checks run on PRs targeting main. The generated font repair
-      # PR is independently verified before it is opened, so dev PRs skip Python.
+      - name: Add missing glyphs to the Noto Sans TC subset
+        if: steps.visible_fonts.outcome == 'failure'
+        uses: ./.github/actions/repair-font-subset
+        with:
+          report: ${{ runner.temp }}/font-visible-report.json
+
+      # Share images embed glyph outlines at build time, so rebuild the site.
+      - name: Rebuild with the repaired font
+        if: steps.visible_fonts.outcome == 'failure'
+        run: npm run build
+        env: *build_env
+
+      - name: Recheck coverage after repair
+        if: steps.visible_fonts.outcome == 'failure'
+        run: npm run check:font-subsets
+
+      # Release-only checks run on PRs targeting main.
       - name: Setup Python 3.12 with pip cache
         id: setup_python
         if: github.base_ref == 'main'
@@ -90,10 +106,7 @@ jobs:
       - name: Check Noto WOFF2 cmap and variable weight axis
         id: woff2_cmap
         if: github.base_ref == 'main'
-        continue-on-error: true
-        run: >-
-          python scripts/noto-font-tool.py verify
-          --report "$RUNNER_TEMP/font-cmap-report.json"
+        run: python scripts/noto-font-tool.py verify
 
       - name: Verify static SEO and generated public output
         id: seo
@@ -104,56 +117,3 @@ jobs:
         id: pagefind
         if: github.base_ref == 'main'
         run: npx pagefind --site dist
-
-      # Font checks are allowed to continue so SEO and Pagefind can finish on
-      # main PRs; this final gate makes a font failure fail the required check.
-      - name: Fail if required font checks failed
-        id: font_gate
-        if: >-
-          always() &&
-          steps.build.outcome == 'success' &&
-          steps.visible_fonts.outcome != 'skipped' &&
-          (github.base_ref == 'dev' ||
-          (steps.seo.conclusion == 'success' && steps.pagefind.conclusion == 'success'))
-        env:
-          TARGET_BRANCH: ${{ github.base_ref }}
-          VISIBLE_FONT_OUTCOME: ${{ steps.visible_fonts.outcome }}
-          WOFF2_CMAP_OUTCOME: ${{ steps.woff2_cmap.outcome }}
-        run: |
-          if [ "$VISIBLE_FONT_OUTCOME" != "success" ]; then
-            echo "::error::Visible Noto Sans TC coverage validation failed."
-            exit 1
-          fi
-
-          if [ "$TARGET_BRANCH" = "main" ] && [ "$WOFF2_CMAP_OUTCOME" != "success" ]; then
-            echo "::error::Noto Sans TC WOFF2 cmap or variable weight axis validation failed."
-            exit 1
-          fi
-
-      # Upload only when the font failure is isolated from the checks required
-      # for this target branch. The artifact may contain one report on dev and
-      # both visible/cmap reports on main.
-      - name: Upload font repair reports
-        if: >-
-          always() &&
-          steps.tests.outcome == 'success' &&
-          steps.build.outcome == 'success' &&
-          (steps.visible_fonts.outcome == 'failure' ||
-          (github.base_ref == 'main' && steps.woff2_cmap.outcome == 'failure')) &&
-          ((github.base_ref == 'dev' &&
-          steps.setup_python.conclusion == 'skipped' &&
-          steps.install_font_tools.conclusion == 'skipped' &&
-          steps.woff2_cmap.conclusion == 'skipped' &&
-          steps.seo.conclusion == 'skipped' &&
-          steps.pagefind.conclusion == 'skipped') ||
-          (github.base_ref == 'main' &&
-          steps.setup_python.outcome == 'success' &&
-          steps.install_font_tools.outcome == 'success' &&
-          steps.seo.outcome == 'success' &&
-          steps.pagefind.outcome == 'success'))
-        uses: actions/upload-artifact@v4
-        with:
-          name: font-subset-report
-          path: ${{ runner.temp }}/font-*-report.json
-          if-no-files-found: error
-          retention-days: 7

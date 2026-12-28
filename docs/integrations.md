@@ -7,7 +7,6 @@
 | 演唱會與海報 | Secret：`NOTION_TOKEN`；Variable：`NOTION_DATABASE_ID` | Astro 建置、開發啟動前同步海報 | [Notion 設定](#演唱會與-notion) |
 | 邀請碼 | Variable：`INVITE_CODES_API_URL` | Astro 建置 | [邀請碼設定](#邀請碼) |
 | GA4 | Variable：`PUBLIC_GA_MEASUREMENT_ID` | 正式網站瀏覽器 | [GA4 設定](#google-analytics-4) |
-| 字型修復自動化 | Secrets：`FONT_FIX_APP_ID`、`FONT_FIX_APP_PRIVATE_KEY` | 字型檢查失敗的 PR workflow | [GitHub 維護工具](#github-api-與維護工具) |
 
 ## 執行方式
 
@@ -142,12 +141,22 @@ GA4 載入條件：
 
 作品頁目前讀取 `src/config/site.ts` 的 `projectsWhitelist` 手動清單；不需要為作品頁設定 `GITHUB_TOKEN`。
 
-### 字型修復 workflow
+### 字型缺字修復
 
-`.github/workflows/font-repair-pr.yml` 在 PR 驗證失敗後檢查失敗原因：
+部署與 PR 驗證發現缺字時，會透過 `.github/actions/repair-font-subset` 在 runner 上補字、重新建置並複檢，不需要額外的 Secrets。補不起來才會失敗。
 
-- 讀取操作使用 Actions 提供的 `GITHUB_TOKEN`。
-- 建立修復 PR 或留言時使用 GitHub App；需要 `FONT_FIX_APP_ID` 和 `FONT_FIX_APP_PRIVATE_KEY` 兩個 Secrets。
-- `scripts/noto-font-tool.py` 用 `urllib.request` 下載固定 SHA 的 Google Fonts blob，並驗證 SHA。
+補上的字不會 commit 回 repo，所以每次執行都會重補。要永久補進 repo 時，執行下列指令並 commit 產生的三個檔案（WOFF2、TTF、coverage）：
+
+```sh
+python3 -m venv /tmp/font-venv && /tmp/font-venv/bin/pip install -r scripts/requirements-font.txt
+echo '["U+592E"]' > /tmp/codepoints.json  # 換成檢查訊息列出的字碼
+/tmp/font-venv/bin/python scripts/noto-font-tool.py generate \
+  --coverage scripts/noto-sans-tc-site.coverage.txt \
+  --codepoints /tmp/codepoints.json \
+  --font-output public/fonts/noto-sans-tc-site.woff2 \
+  --coverage-output scripts/noto-sans-tc-site.coverage.txt
+```
+
+`scripts/noto-font-tool.py` 用 `urllib.request` 下載固定 SHA 的 Google Fonts blob，並驗證 SHA。
 
 這是 CI 維護流程，不是網站訪客瀏覽時的 API 請求。
