@@ -34,7 +34,7 @@ npx pagefind --site dist
 
 ## 驗證與部署
 
-`.github/workflows/pr-validation.yml` 會驗證目標為 `dev` 或 `main` 的 PR。合併至 `main` 後，`.github/workflows/deploy.yml` 會依序安裝依賴、執行測試（排程建置略過）、建置、檢查字型與 SEO、產生 Pagefind 索引，再部署到 GitHub Pages。
+`.github/workflows/pr-validation.yml` 會驗證目標為 `dev` 或 `main` 的 PR。合併至 `main` 後，`.github/workflows/deploy.yml` 會依序安裝依賴、執行測試（排程建置略過）、建置、檢查字型與 SEO、產生 Pagefind 索引，再部署到 GitHub Pages。字型檢查發現缺字時，會在 runner 上重新產生子集字型、重新建置並複檢；補上的字只用於該次部署，不會 commit 回 repo。
 
 部署 workflow 也會在每天 UTC 02:00（台灣時間 10:00）排程執行，或由 GitHub Actions 手動觸發。網站是靜態輸出；建置時讀取的外部資料要等下一次成功部署才會反映到線上頁面。
 
