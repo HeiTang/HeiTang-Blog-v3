@@ -24,7 +24,7 @@ Astro 靜態部落格，輸出到 GitHub Pages（https://purr.tw/）。沒有 SS
 - 不建立、不使用 `release/<version>`。正式發版直接建立 `dev` → `main` 的 PR；合入後立即把 `main` 同步回 `dev`。
 - 將 `main` 同步回 `dev` 時，若 `dev` 是 `main` 的祖先，使用 fast-forward；若兩者分歧，建立 `main` → `dev` 的同步 PR。
 - `hotfix/*` 合入 `main` 後，同樣立即同步 `main` 回 `dev`。
-- 上述同步由 GitHub App「HeiTang Backmerge」每小時處理（程式在私人 repo `HeiTang/GitHub-Apps`）：可 fast-forward 就直接推進 `dev`，分歧則開同步 PR 等人工合併。同步 PR 一律用 merge commit，不可 squash 或 rebase。
+- 上述同步由 GitHub App「HT Backmerge」每小時處理（程式在私人 repo `HeiTang/GitHub-Apps`）：可 fast-forward 就直接推進 `dev`，分歧則開同步 PR 等人工合併。同步 PR 一律用 merge commit，不可 squash 或 rebase。
 - PR 的 base branch 必須是 `dev` 或 `main`，不要再使用已淘汰的 `master`。
 - 分支合併且沒有其他 PR 或工作依賴後，清除對應的本地與遠端 branch；未合併、目前使用中或明確標為 backup 的 branch 不得自行刪除。
 
