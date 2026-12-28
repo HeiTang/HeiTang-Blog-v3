@@ -1,0 +1,58 @@
+name: Sync main back to dev
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-dev
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Fast-forward dev or open a sync PR
+    runs-on: ubuntu-latest
+    steps:
+      # PRs opened with GITHUB_TOKEN do not start PR validation normally.
+      - name: Create repository-scoped GitHub App token
+        id: app_token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.FONT_FIX_APP_ID }}
+          private-key: ${{ secrets.FONT_FIX_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          # A fast-forward may carry workflow file changes from main.
+          permission-workflows: write
+
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.app_token.outputs.token }}
+
+      - name: Fast-forward dev or open a sync PR
+        env:
+          GH_TOKEN: ${{ steps.app_token.outputs.token }}
+        run: |
+          if git merge-base --is-ancestor origin/main origin/dev; then
+            echo "dev already contains main."
+            exit 0
+          fi
+
+          if git merge-base --is-ancestor origin/dev origin/main; then
+            git push origin origin/main:refs/heads/dev
+            exit 0
+          fi
+
+          # An open sync PR follows main automatically, so never open a second one.
+          count=$(gh pr list --base dev --head main --state open --json number --jq length)
+          if [ "$count" -eq 0 ]; then
+            gh pr create --base dev --head main \
+              --title "chore: sync main back to dev" \
+              --body "main 與 dev 已分歧，需要同步。請用 merge commit 合併，不要 squash 或 rebase，否則下次仍會被判定為分歧。"
+          fi

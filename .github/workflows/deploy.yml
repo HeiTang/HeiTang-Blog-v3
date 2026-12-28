@@ -44,15 +44,50 @@ jobs:
 
       - name: Build static site with Astro
         run: npm run build
-        env:
+        env: &build_env
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           INVITE_CODES_API_URL: ${{ vars.INVITE_CODES_API_URL }}
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DATABASE_ID: ${{ vars.NOTION_DATABASE_ID }}
           PUBLIC_GA_MEASUREMENT_ID: ${{ vars.PUBLIC_GA_MEASUREMENT_ID }}
 
-      # External data can add visible CJK text between code merges.
+      # External data can add visible CJK text between code merges. Missing glyphs
+      # are added on the runner for this deployment only; nothing is committed.
       - name: Check visible Noto Sans TC coverage
+        id: visible_fonts
+        continue-on-error: true
+        run: node scripts/check-font-subsets.mjs --report "$RUNNER_TEMP/font-visible-report.json"
+
+      - name: Setup Python 3.12 for font repair
+        if: steps.visible_fonts.outcome == 'failure'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/requirements-font.txt
+
+      - name: Add missing glyphs to the Noto Sans TC subset
+        if: steps.visible_fonts.outcome == 'failure'
+        run: |
+          jq -e '[.missing[].codePoint]' "$RUNNER_TEMP/font-visible-report.json" > "$RUNNER_TEMP/font-codepoints.json"
+          python -m pip install -r scripts/requirements-font.txt
+          python scripts/noto-font-tool.py generate \
+            --coverage scripts/noto-sans-tc-site.coverage.txt \
+            --codepoints "$RUNNER_TEMP/font-codepoints.json" \
+            --font-output public/fonts/noto-sans-tc-site.woff2 \
+            --coverage-output scripts/noto-sans-tc-site.coverage.txt
+          python scripts/noto-font-tool.py verify
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Share images embed glyph outlines at build time, so rebuild the site.
+      - name: Rebuild with the repaired font
+        if: steps.visible_fonts.outcome == 'failure'
+        run: npm run build
+        env: *build_env
+
+      - name: Recheck coverage after repair
+        if: steps.visible_fonts.outcome == 'failure'
         run: npm run check:font-subsets
 
       - name: Verify static SEO and generated public output
